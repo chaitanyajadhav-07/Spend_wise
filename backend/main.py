@@ -1,5 +1,5 @@
 """SpendWise API - FastAPI + SQLite/PostgreSQL."""
-import hmac, mimetypes, os, re, sqlite3, secrets, threading, datetime as dt
+import mimetypes, os, re, sqlite3, secrets, threading, datetime as dt
 from calendar import monthrange
 from pathlib import Path
 from typing import Annotated, Optional
@@ -7,7 +7,7 @@ from typing import Annotated, Optional
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 mimetypes.add_type("application/javascript", ".js")
 import bcrypt, jwt
-from fastapi import FastAPI, Depends, Header, HTTPException, Query
+from fastapi import FastAPI, Depends, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.security import HTTPBearer
@@ -161,16 +161,6 @@ bearer = HTTPBearer(auto_error=False)
 def health(db: DBConn = Depends(get_db)):
     db.fetchone("SELECT 1 AS ok")
     return {"status": "ok"}
-
-@app.get("/api/admin/export", include_in_schema=False)
-def admin_export(x_migration_secret: str = Header(""), db: DBConn = Depends(get_db)):
-    expected = os.getenv("MIGRATION_SECRET", "")
-    if not expected or not hmac.compare_digest(x_migration_secret, expected):
-        raise HTTPException(404, "Not found")
-    return {
-        "users": db.fetchall("SELECT id, name, email, hashed_password, created_at FROM users ORDER BY id"),
-        "expenses": db.fetchall("SELECT id, user_id, amount, description, category, expense_date, created_at, updated_at FROM expenses ORDER BY id"),
-    }
 
 def token_for(u):
     exp = dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=7)
